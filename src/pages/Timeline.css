@@ -1,0 +1,52 @@
+.react-calendar-timeline .rct-header-root {
+    background: #0f172a;
+    /* slate-900 */
+    border-bottom: 1px solid #334155;
+    /* slate-700 */
+    color: #e2e8f0;
+    /* slate-200 */
+}
+
+.react-calendar-timeline .rct-sidebar-header {
+    background: #0f172a;
+    border-right: 1px solid #334155;
+    color: #e2e8f0;
+}
+
+.react-calendar-timeline .rct-dateHeader {
+    background: #1e293b;
+    /* slate-800 */
+    color: #94a3b8;
+    /* slate-400 */
+    border-left: 1px solid #334155;
+}
+
+.react-calendar-timeline .rct-dateHeader-primary {
+    background: #0f172a;
+    color: #cbd5e1;
+    /* slate-300 */
+}
+
+.react-calendar-timeline .rct-sidebar-row {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-bottom: 1px solid #334155;
+    padding-left: 12px;
+}
+
+.react-calendar-timeline .rct-horizontal-lines .rct-hl-even,
+.react-calendar-timeline .rct-horizontal-lines .rct-hl-odd {
+    background: #020617;
+    /* slate-950 */
+    border-bottom: 1px solid #1e293b;
+}
+
+.react-calendar-timeline .rct-vertical-lines .rct-vl {
+    background: #1e293b;
+}
+
+.react-calendar-timeline .rct-item {
+    font-size: 12px;
+    color: white;
+    cursor: pointer;
+}
