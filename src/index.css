@@ -1,3 +1,101 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+    --color-neon-cyan: #00f3ff;
+    --color-neon-purple: #bc13fe;
+    --color-neon-pink: #fb2576;
+    --color-deep-space: #05050b;
+    --color-void-black: #000000;
+    --color-cyber-gray: #12121a;
+
+    --font-sans: 'Inter', 'system-ui', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --background-image-cyber-grid: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj4gPGcgdHJhbnNmb3JtPSJzY2FsZSgxIDEpIHJvdGF0ZSgwIDAgMCkiPiA8cGF0aCBkPSJNMjAgMEwyMCA0ME0wIDIwTDQwIDIwIiBzdHJva2U9InJnYmEoMCwgMjQzLCAyNTUsIDAuMDUpIiBzdHJva2Utd2lkdGg9IjEiLz4gPC9nPiA8L3N2Zz4=');
+    --background-image-glass-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+
+    --shadow-neon: 0 0 20px rgba(0, 243, 255, 0.3);
+    --shadow-neon-strong: 0 0 30px rgba(0, 243, 255, 0.5), 0 0 10px rgba(0, 243, 255, 0.7);
+    --shadow-neon-purple: 0 0 20px rgba(188, 19, 254, 0.3);
+
+    --animate-float: float 6s ease-in-out infinite;
+    --animate-pulse-glow: pulse-glow 3s infinite;
+    --animate-grid-scroll: grid-scroll 20s linear infinite;
+
+    @keyframes float {
+
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-10px);
+        }
+    }
+
+    @keyframes pulse-glow {
+
+        0%,
+        100% {
+            opacity: 0.6;
+            filter: brightness(1);
+        }
+
+        50% {
+            opacity: 1;
+            filter: brightness(1.5);
+        }
+    }
+
+    @keyframes grid-scroll {
+        0% {
+            background-position: 0 0;
+        }
+
+        100% {
+            background-position: 40px 40px;
+        }
+    }
+}
+
+/* Base Styles */
+body {
+    @apply bg-deep-space text-slate-200 antialiased overflow-x-hidden;
+    font-feature-settings: "ss01", "ss02", "cv01", "cv02";
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    @apply bg-deep-space;
+}
+
+::-webkit-scrollbar-thumb {
+    @apply bg-slate-800 rounded hover:bg-neon-cyan/50 transition-colors;
+}
+
+/* Custom Utilities using @utility in v4 */
+@utility glass-panel {
+    @apply bg-cyber-gray/40 backdrop-blur-xl border border-white/5 shadow-xl;
+}
+
+@utility glass-input {
+    @apply bg-black/30 border border-white/10 text-white placeholder-slate-500 focus:border-neon-cyan/50 focus:ring-1 focus:ring-neon-cyan/50 transition-all duration-300;
+}
+
+@utility neon-text {
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+}
+
+@utility text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-neon-cyan to-neon-purple;
+}
+
+@utility btn-primary {
+    @apply bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-500 hover:to-cyan-600 text-white font-medium shadow-lg shadow-cyan-900/20 transition-all duration-300;
+}

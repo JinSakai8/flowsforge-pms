@@ -1,13 +1,19 @@
 
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getProject } from '../../lib/api/projects';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getProject, deleteProject } from '../../lib/api/projects';
 import { ArrowLeft, Edit, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ProjectTasks from '../../components/Tasks/ProjectTasks';
+import ProjectForm from '../../components/Projects/ProjectForm';
+import ProjectTimeline from '../../components/Projects/ProjectTimeline';
+import ProjectKanban from '../../components/Projects/ProjectKanban';
+
+
+import type { Project } from '../../lib/api/projects';
 
 // Placeholder components for tabs
-const OverviewTab = ({ project }: { project: any }) => (
+const OverviewTab = ({ project }: { project: Project }) => (
     <div className="space-y-6">
         <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
             <h3 className="text-lg font-bold text-slate-100 mb-4">Opis Projektu</h3>
@@ -36,13 +42,37 @@ const OverviewTab = ({ project }: { project: any }) => (
 export default function ProjectDetails() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'timeline' | 'settings'>('overview');
+    const queryClient = useQueryClient();
 
+    // State
+    const [activeTab, setActiveTab] = useState<'overview' | 'kanban' | 'tasks' | 'timeline' | 'settings'>('kanban');
+    const [isFormOpen, setIsFormOpen] = useState(false);
+
+    // Queries
     const { data: project, isLoading, error } = useQuery({
         queryKey: ['project', id],
         queryFn: () => getProject(id!),
         enabled: !!id,
     });
+
+    // Mutations
+    const deleteMutation = useMutation({
+        mutationFn: deleteProject,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['projects'] });
+            navigate('/projects');
+        },
+        onError: (err) => {
+            console.error('Failed to delete project:', err);
+            alert('Nie udało się usunąć projektu. Spróbuj ponownie.');
+        }
+    });
+
+    const handleDelete = () => {
+        if (window.confirm('Czy na pewno chcesz usunąć ten projekt? Tej operacji nie można cofnąć.')) {
+            deleteMutation.mutate(id!);
+        }
+    };
 
     if (isLoading) {
         return (
@@ -89,11 +119,24 @@ export default function ProjectDetails() {
                         </div>
 
                         <div className="flex gap-2">
-                            <button className="p-2 text-slate-400 hover:text-teal-400 hover:bg-slate-800 rounded-lg transition-colors">
+                            <button
+                                onClick={() => setIsFormOpen(true)}
+                                className="p-2 text-slate-400 hover:text-teal-400 hover:bg-slate-800 rounded-lg transition-colors"
+                                title="Edytuj projekt"
+                            >
                                 <Edit size={20} />
                             </button>
-                            <button className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
-                                <Trash2 size={20} />
+                            <button
+                                onClick={handleDelete}
+                                disabled={deleteMutation.isPending}
+                                className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-50"
+                                title="Usuń projekt"
+                            >
+                                {deleteMutation.isPending ? (
+                                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-red-400"></div>
+                                ) : (
+                                    <Trash2 size={20} />
+                                )}
                             </button>
                         </div>
                     </div>
@@ -102,7 +145,7 @@ export default function ProjectDetails() {
                 {/* Tabs */}
                 <div className="border-b border-slate-700 mb-8">
                     <nav className="flex gap-8">
-                        {['overview', 'tasks', 'timeline', 'settings'].map((tab) => (
+                        {['overview', 'kanban', 'tasks', 'timeline', 'settings'].map((tab) => (
                             <button
                                 key={tab}
                                 onClick={() => setActiveTab(tab as any)}
@@ -122,11 +165,20 @@ export default function ProjectDetails() {
                 {/* Content */}
                 <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                     {activeTab === 'overview' && <OverviewTab project={project} />}
+                    {activeTab === 'kanban' && <ProjectKanban projectId={id!} />}
                     {activeTab === 'tasks' && <ProjectTasks projectId={id!} />}
-                    {activeTab === 'timeline' && <div className="text-slate-500 py-10 text-center">Harmonogram (Wkrótce)</div>}
+                    {activeTab === 'timeline' && <ProjectTimeline projectId={id!} projectTitle={project.title} />}
                     {activeTab === 'settings' && <div className="text-slate-500 py-10 text-center">Ustawienia Projektu (Wkrótce)</div>}
                 </div>
             </div>
+
+            {/* Edit Modal */}
+            {isFormOpen && (
+                <ProjectForm
+                    initialData={project}
+                    onClose={() => setIsFormOpen(false)}
+                />
+            )}
         </div>
     );
 }

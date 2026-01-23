@@ -1,8 +1,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getProjects, Project } from '../../lib/api/projects';
-import { Plus, FolderOpen, Calendar, MoreVertical } from 'lucide-react';
+import { getProjects, type Project } from '../../lib/api/projects';
+import { Plus, FolderOpen, Calendar, MoreVertical, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import ProjectForm from '../../components/Projects/ProjectForm';
@@ -62,6 +62,13 @@ export default function ProjectsList() {
 
     return (
         <div className="p-8 max-w-7xl mx-auto">
+            <button
+                onClick={() => navigate('/')}
+                className="flex items-center gap-2 text-slate-400 hover:text-white mb-6 transition-colors"
+            >
+                <ArrowLeft size={16} /> Wróć do Dashboardu
+            </button>
+
             <div className="flex justify-between items-center mb-8">
                 <div>
                     <h1 className="text-3xl font-bold text-slate-100">Projekty</h1>

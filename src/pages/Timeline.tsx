@@ -1,20 +1,32 @@
 
-import Timeline, { TimelineGroup, TimelineItem } from 'react-calendar-timeline';
+import Timeline from 'react-calendar-timeline';
 import 'react-calendar-timeline/dist/style.css';
 import moment from 'moment';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProjects } from '../lib/api/projects';
-import { getAllTasks, updateTask } from '../lib/api/tasks';
+import { getAllTasks, updateTask, type Task } from '../lib/api/tasks';
 import { useState } from 'react';
 import TaskModal from '../components/Tasks/TaskModal';
+import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 // Custom styles for dark mode
 import './Timeline.css';
 
 export default function TimelinePage() {
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [selectedTask, setSelectedTask] = useState<any>(null);
+    const [selectedTask, setSelectedTask] = useState<Task | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+
+    // Timeline view state (controlled)
+    const [visibleTimeStart, setVisibleTimeStart] = useState<number>(moment().add(-12, 'hour').valueOf());
+    const [visibleTimeEnd, setVisibleTimeEnd] = useState<number>(moment().add(12, 'hour').valueOf());
+
+    const handleTimeChange = (visibleTimeStart: number, visibleTimeEnd: number) => {
+        setVisibleTimeStart(visibleTimeStart);
+        setVisibleTimeEnd(visibleTimeEnd);
+    };
 
     const { data: projects, isLoading: loadingProjects } = useQuery({
         queryKey: ['projects'],
@@ -88,13 +100,13 @@ export default function TimelinePage() {
     }
 
     // Transform data for default timeline
-    const groups: TimelineGroup[] = (projects || []).map(p => ({
+    const groups = (projects || []).map(p => ({
         id: p.id,
         title: p.title,
         tip: p.status
     }));
 
-    const items: TimelineItem[] = (tasks || [])
+    const items = (tasks || [])
         .filter(t => t.start_date && t.end_date)
         .map(t => ({
             id: t.id,
@@ -117,15 +129,79 @@ export default function TimelinePage() {
     return (
         <div className="min-h-screen bg-slate-950 p-8">
             <div className="max-w-[1920px] mx-auto">
+                <button
+                    onClick={() => navigate('/')}
+                    className="flex items-center gap-2 text-slate-400 hover:text-white mb-6 transition-colors"
+                >
+                    <ArrowLeft size={16} /> Wróć do Dashboardu
+                </button>
+
                 <h1 className="text-3xl font-bold text-slate-100 mb-8">Harmonogram</h1>
 
                 <div className="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden p-4">
+                    <div className="flex justify-between items-center mb-4">
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => {
+                                    const span = visibleTimeEnd - visibleTimeStart;
+                                    const newStart = moment().valueOf() - (span / 2);
+                                    const newEnd = moment().valueOf() + (span / 2);
+                                    setVisibleTimeStart(newStart);
+                                    setVisibleTimeEnd(newEnd);
+                                }}
+                                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition-colors text-sm"
+                            >
+                                Dzisiaj
+                            </button>
+                            <button
+                                onClick={() => {
+                                    const span = visibleTimeEnd - visibleTimeStart;
+                                    const center = visibleTimeStart + (span / 2);
+                                    const newSpan = span * 0.8; // Zoom in
+                                    setVisibleTimeStart(center - (newSpan / 2));
+                                    setVisibleTimeEnd(center + (newSpan / 2));
+                                }}
+                                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition-colors text-sm"
+                            >
+                                Pokaż mniej (Zoom In)
+                            </button>
+                            <button
+                                onClick={() => {
+                                    const span = visibleTimeEnd - visibleTimeStart;
+                                    const center = visibleTimeStart + (span / 2);
+                                    const newSpan = span * 1.25; // Zoom out
+                                    setVisibleTimeStart(center - (newSpan / 2));
+                                    setVisibleTimeEnd(center + (newSpan / 2));
+                                }}
+                                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition-colors text-sm"
+                            >
+                                Pokaż więcej (Zoom Out)
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-4 text-xs">
+                            <div className="flex items-center gap-1.5">
+                                <span className="w-3 h-3 rounded-full bg-[#3b82f6]"></span>
+                                <span className="text-slate-400">W Trakcie</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <span className="w-3 h-3 rounded-full bg-[#10b981]"></span>
+                                <span className="text-slate-400">Zrobione</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <span className="w-3 h-3 rounded-full bg-[#64748b]"></span>
+                                <span className="text-slate-400">Inne</span>
+                            </div>
+                        </div>
+                    </div>
+
                     {groups.length > 0 ? (
                         <Timeline
                             groups={groups}
                             items={items}
-                            defaultTimeStart={moment().add(-12, 'hour')}
-                            defaultTimeEnd={moment().add(12, 'hour')}
+                            visibleTimeStart={visibleTimeStart}
+                            visibleTimeEnd={visibleTimeEnd}
+                            onTimeChange={handleTimeChange}
                             lineHeight={50}
                             itemHeightRatio={0.75}
                             canMove={true}

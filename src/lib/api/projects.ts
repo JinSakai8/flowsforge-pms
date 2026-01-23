@@ -46,13 +46,24 @@ export const createProject = async (project: CreateProjectDTO): Promise<Project>
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('User not authenticated');
 
+    // Clean up undefined values to avoid Supabase errors (Postgres doesn't like undefined)
+    const cleanProject = Object.fromEntries(
+        Object.entries(project).filter(([_, v]) => v !== undefined)
+    );
+
+    console.log('Creating project for user:', user.id, cleanProject);
+
     const { data, error } = await supabase
         .from('projects')
-        .insert([{ ...project, user_id: user.id }])
+        .insert([{ ...cleanProject, user_id: user.id }])
         .select()
         .single();
 
-    if (error) throw error;
+    if (error) {
+        console.error('Supabase create project error:', error);
+        throw error;
+    }
+
     return data;
 };
 
