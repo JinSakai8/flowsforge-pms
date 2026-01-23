@@ -1,11 +1,12 @@
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getCommentsConfig, addComment } from '../../lib/api/comments';
 import { getAttachments, addAttachment, deleteAttachment } from '../../lib/api/attachments';
 import { createTask, updateTask, getTaskDependencies, addTaskDependency, removeTaskDependency, getTasksByProject } from '../../lib/api/tasks';
 import { getResources, assignResource } from '../../lib/api/resources';
-import type { CreateTaskDTO, Task, TaskDependency } from '../../lib/api/tasks';
+import type { CreateTaskDTO, Task } from '../../lib/api/tasks';
 import { X, Link as LinkIcon, Trash2, Plus, AlertCircle } from 'lucide-react';
 
 interface TaskModalProps {
@@ -51,14 +52,73 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
         enabled: !!initialData && activeTab === 'dependencies'
     });
 
-    // Queries for Resources (needed for assignment dropdown)
+    // Queries for Resources
     const { data: allResources } = useQuery({
         queryKey: ['resources'],
         queryFn: getResources,
-        // Always fetch so dropdown works for new tasks too
     });
 
-    // Mutations
+    // --- COMMENTS LOGIC ---
+    const [newComment, setNewComment] = useState('');
+    const { data: comments, isLoading: loadingComments } = useQuery({
+        queryKey: ['comments', initialData?.id],
+        queryFn: () => getCommentsConfig(initialData!.id),
+        enabled: !!initialData && activeTab === 'comments'
+    });
+
+    const addCommentMutation = useMutation({
+        mutationFn: addComment,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['comments', initialData?.id] });
+            setNewComment('');
+        }
+    });
+
+    const handleAddComment = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newComment.trim() || !initialData) return;
+        addCommentMutation.mutate({ taskId: initialData.id, content: newComment });
+    };
+
+    // --- ATTACHMENTS LOGIC ---
+    const [newLinkName, setNewLinkName] = useState('');
+    const [newLinkUrl, setNewLinkUrl] = useState('');
+    const [newLinkType, setNewLinkType] = useState('link'); // link, figma, github
+
+    const { data: attachments, isLoading: loadingAttachments } = useQuery({
+        queryKey: ['attachments', initialData?.id],
+        queryFn: () => getAttachments(initialData!.id),
+        enabled: !!initialData && activeTab === 'attachments'
+    });
+
+    const addAttachmentMutation = useMutation({
+        mutationFn: addAttachment,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['attachments', initialData?.id] });
+            setNewLinkName('');
+            setNewLinkUrl('');
+        }
+    });
+
+    const deleteAttachmentMutation = useMutation({
+        mutationFn: deleteAttachment,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['attachments', initialData?.id] });
+        }
+    });
+
+    const handleAddAttachment = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newLinkName || !newLinkUrl || !initialData) return;
+        addAttachmentMutation.mutate({
+            taskId: initialData.id,
+            name: newLinkName,
+            type: newLinkType,
+            url: newLinkUrl
+        });
+    };
+
+    // Task Mutations
     const createMutation = useMutation({
         mutationFn: createTask,
         onSuccess: () => {
@@ -87,7 +147,6 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
     const assignResourceMutation = useMutation({
         mutationFn: assignResource,
         onSuccess: () => {
-            // Invalidate workload or resources if needed, though tasks list update is primary
             queryClient.invalidateQueries({ queryKey: ['workload'] });
         }
     });
@@ -112,12 +171,9 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                 taskId = newTask.id;
             }
 
-            // Handle Resource Assignment
             if (taskId && data.assigned_to && allResources) {
                 const resource = allResources.find(r => r.name === data.assigned_to);
                 if (resource) {
-                    // Assign default hours (e.g., 8h or calculated based on days)
-                    // For simplicity, let's assign 8h for now, user can edit later in resource view
                     await assignResourceMutation.mutateAsync({
                         taskId,
                         resourceId: resource.id,
@@ -143,7 +199,6 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
 
     const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-    // Filter available tasks (exclude current task and already linked tasks)
     const availablePredecessors = projectTasks?.filter(t =>
         t.id !== initialData?.id &&
         !dependencies?.some(d => d.predecessor_id === t.id)
@@ -161,35 +216,11 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                     </button>
                 </div>
 
-    // State for comments
-                const [newComment, setNewComment] = useState('');
-                const {data: comments, isLoading: loadingComments } = useQuery({
-                    queryKey: ['comments', initialData?.id],
-        queryFn: () => getCommentsConfig(initialData!.id),
-                enabled: !!initialData && activeTab === 'comments'
-    });
-
-                const addCommentMutation = useMutation({
-                    mutationFn: addComment,
-        onSuccess: () => {
-                    queryClient.invalidateQueries({ queryKey: ['comments', initialData?.id] });
-                setNewComment('');
-        }
-    });
-
-    const handleAddComment = (e: React.FormEvent) => {
-                    e.preventDefault();
-                if(!newComment.trim() || !initialData) return;
-                addCommentMutation.mutate({taskId: initialData.id, content: newComment });
-    };
-
-                // ... inside return ...
-                // Update Tabs
                 {initialData && (
-                    <div className="flex border-b border-slate-700 shrink-0">
+                    <div className="flex border-b border-slate-700 shrink-0 overflow-x-auto">
                         <button
                             onClick={() => setActiveTab('details')}
-                            className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'details'
+                            className={`flex-1 min-w-[80px] py-3 text-sm font-medium transition-colors ${activeTab === 'details'
                                 ? 'bg-slate-800 text-teal-400 border-b-2 border-teal-400'
                                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                                 }`}
@@ -198,7 +229,7 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                         </button>
                         <button
                             onClick={() => setActiveTab('dependencies')}
-                            className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'dependencies'
+                            className={`flex-1 min-w-[80px] py-3 text-sm font-medium transition-colors ${activeTab === 'dependencies'
                                 ? 'bg-slate-800 text-teal-400 border-b-2 border-teal-400'
                                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                                 }`}
@@ -207,21 +238,28 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                         </button>
                         <button
                             onClick={() => setActiveTab('comments')}
-                            className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'comments'
+                            className={`flex-1 min-w-[80px] py-3 text-sm font-medium transition-colors ${activeTab === 'comments'
                                 ? 'bg-slate-800 text-teal-400 border-b-2 border-teal-400'
                                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                                 }`}
                         >
                             Komentarze
                         </button>
+                        <button
+                            onClick={() => setActiveTab('attachments')}
+                            className={`flex-1 min-w-[80px] py-3 text-sm font-medium transition-colors ${activeTab === 'attachments'
+                                ? 'bg-slate-800 text-teal-400 border-b-2 border-teal-400'
+                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                                }`}
+                        >
+                            Zasoby
+                        </button>
                     </div>
                 )}
 
                 <div className="overflow-y-auto p-6">
                     {activeTab === 'details' ? (
-                        // ... existing form ...
                         <form id="task-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                            {/* ... Content ... */}
                             <div>
                                 <label className="block text-sm font-medium text-slate-300 mb-1">Tytuł Zadania</label>
                                 <input
@@ -333,8 +371,6 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                         </form>
                     ) : activeTab === 'dependencies' ? (
                         <div className="space-y-6">
-                            {/* ... existing dependencies code ... */}
-                            {/* Dependencies List */}
                             <div className="space-y-3">
                                 <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider">Aktualne Zależności</h3>
 
@@ -365,7 +401,6 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                                 ))}
                             </div>
 
-                            {/* Add Dependency Form */}
                             <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
                                 <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-3">Dodaj Relację</h3>
                                 <form onSubmit={handleAddDependency} className="flex gap-2">
@@ -402,7 +437,7 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                                 </form>
                             </div>
                         </div>
-                    ) : (
+                    ) : activeTab === 'comments' ? (
                         <div className="space-y-6 flex flex-col h-full">
                             <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider">Dyskusja</h3>
 
@@ -443,6 +478,86 @@ export default function TaskModal({ projectId, initialData, onClose }: TaskModal
                                     Wyślij
                                 </button>
                             </form>
+                        </div>
+                    ) : (
+                        <div className="space-y-6 flex flex-col h-full">
+                            <div className="bg-blue-900/20 border border-blue-500/30 p-4 rounded-xl flex items-start gap-3">
+                                <AlertCircle className="text-blue-400 shrink-0 mt-0.5" size={18} />
+                                <div className="text-sm text-slate-300">
+                                    Możesz tutaj dodać linki do zewnętrznych zasobów, np. projekty Figma, Pull Requesty, Dokumentację Google Docs.
+                                </div>
+                            </div>
+
+                            <div className="flex-1 space-y-3">
+                                {loadingAttachments && <div className="text-slate-500">Ładowanie zasobów...</div>}
+                                {!loadingAttachments && attachments?.length === 0 && (
+                                    <div className="text-center py-8 text-slate-500 italic border border-dashed border-slate-700 rounded-xl">
+                                        Brak załączonych zasobów.
+                                    </div>
+                                )}
+                                {attachments?.map(att => (
+                                    <div key={att.id} className="bg-slate-800 p-3 rounded-lg border border-slate-700 flex justify-between items-center group">
+                                        <div className="flex items-center gap-3 overflow-hidden">
+                                            <div className={`p-2 rounded bg-slate-700 ${att.type === 'figma' ? 'text-purple-400' : att.type === 'github' ? 'text-white' : 'text-blue-400'}`}>
+                                                <LinkIcon size={16} />
+                                            </div>
+                                            <div>
+                                                <div className="text-slate-200 font-medium">{att.name}</div>
+                                                <a href={att.url} target="_blank" rel="noopener noreferrer" className="text-xs text-teal-400 hover:underline block">
+                                                    {att.url}
+                                                </a>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                                            className="text-slate-500 hover:text-red-400 p-2 opacity-50 group-hover:opacity-100 transition-all"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
+                                <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-3">Dodaj Link</h3>
+                                <form onSubmit={handleAddAttachment} className="flex flex-col gap-3">
+                                    <div className="flex gap-2">
+                                        <input
+                                            value={newLinkName}
+                                            onChange={(e) => setNewLinkName(e.target.value)}
+                                            placeholder="Nazwa (np. Makieta Figma)"
+                                            className="flex-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-teal-500"
+                                            required
+                                        />
+                                        <select
+                                            value={newLinkType}
+                                            onChange={(e) => setNewLinkType(e.target.value)}
+                                            className="bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-teal-500 w-32"
+                                        >
+                                            <option value="link">Link</option>
+                                            <option value="figma">Figma</option>
+                                            <option value="github">GitHub</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <input
+                                            value={newLinkUrl}
+                                            onChange={(e) => setNewLinkUrl(e.target.value)}
+                                            placeholder="URL (https://...)"
+                                            className="flex-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-teal-500"
+                                            required
+                                            type="url"
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={!newLinkName || !newLinkUrl || addAttachmentMutation.isPending}
+                                            className="bg-teal-600 hover:bg-teal-500 text-white p-2 rounded-lg disabled:opacity-50 transition-colors w-20 flex justify-center items-center"
+                                        >
+                                            {addAttachmentMutation.isPending ? <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></div> : <Plus size={20} />}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
                     )}
                 </div>
