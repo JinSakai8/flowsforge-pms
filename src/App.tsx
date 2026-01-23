@@ -3,6 +3,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import MainLayout from './components/Layout/MainLayout';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ProjectsList from './pages/Projects/List';
@@ -22,13 +23,13 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/projects" element={<ProjectsList />} />
-            <Route path="/projects/:id" element={<ProjectDetails />} />
-            <Route path="/timeline" element={<TimelinePage />} />
-            <Route path="/resources" element={<ResourcesList />} />
-            <Route path="/resources/workload" element={<ResourceWorkload />} />
-            <Route path="/tasks" element={<GlobalTaskList />} />
+            <Route element={<MainLayout><Dashboard /></MainLayout>} path="/" />
+            <Route element={<MainLayout><ProjectsList /></MainLayout>} path="/projects" />
+            <Route element={<MainLayout><ProjectDetails /></MainLayout>} path="/projects/:id" />
+            <Route element={<MainLayout><TimelinePage /></MainLayout>} path="/timeline" />
+            <Route element={<MainLayout><ResourcesList /></MainLayout>} path="/resources" />
+            <Route element={<MainLayout><ResourceWorkload /></MainLayout>} path="/resources/workload" />
+            <Route element={<MainLayout><GlobalTaskList /></MainLayout>} path="/tasks" />
           </Route>
         </Routes>
       </BrowserRouter>

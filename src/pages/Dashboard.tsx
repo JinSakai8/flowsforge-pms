@@ -104,7 +104,7 @@ export default function Dashboard(): ReactElement {
     const userName = user?.email?.split('@')[0] ?? 'Użytkownik';
 
     return (
-        <div className="min-h-screen bg-slate-950 p-8">
+        <div className="p-4 md:p-8">
             <div className="max-w-7xl mx-auto">
                 <header className="mb-10">
                     <h1 className="text-3xl font-bold text-slate-100">
