@@ -39,7 +39,7 @@ export default function ProjectTimeline({ projectId, projectTitle }: ProjectTime
         setVisibleTimeEnd(visibleTimeEnd);
     };
 
-    const handleItemMove = (itemId: number, dragTime: number, newGroupOrder: number) => {
+    const handleItemMove = (itemId: number, dragTime: number, _newGroupOrder: number) => {
         const task = tasks?.find(t => t.id === String(itemId));
         if (!task) return;
 
